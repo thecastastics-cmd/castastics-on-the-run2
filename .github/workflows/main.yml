@@ -46,8 +46,8 @@ jobs:
       - name: Generate Release Keystore and Configure Build
         run: |
           keytool -genkey -v -keystore android/app/release.keystore -alias castastics -keyalg RSA -keysize 2048 -validity 10000 -storepass castastics123 -keypass castastics123 -dname "CN=The Castastics, OU=Games, O=Castastics, L=Port of Spain, ST=Trinidad, C=TT"
-          sed -i 's/versionCode 1/versionCode 4/g' android/app/build.gradle
-          sed -i 's/versionName "1.0"/versionName "8.0.0"/g' android/app/build.gradle
+          sed -i 's/versionCode 1/versionCode 5/g' android/app/build.gradle
+          sed -i 's/versionName "1.0"/versionName "8.0.1"/g' android/app/build.gradle
           sed -i 's/minSdkVersion = 22/minSdkVersion = 26/g' android/variables.gradle
           sed -i 's/minSdkVersion 22/minSdkVersion 26/g' android/app/build.gradle
           cat << 'EOF' >> android/app/build.gradle
@@ -84,5 +84,5 @@ jobs:
       - name: Upload Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: CastasticsOnTheRun-v4-release
+          name: CastasticsOnTheRun-v5-release
           path: android/app/build/outputs/apk/release/app-release.apk
