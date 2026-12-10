@@ -1,0 +1,90 @@
+name: Build Clean Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout game files
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Copy web files into www folder
+        run: |
+          mkdir -p www
+          cp -r *.html *.js *.css *.png *.jpg *.jpeg *.gif *.svg *.json *.mp3 *.wav *.ogg *.mp4 *.webm assets/ sounds/ images/ videos/ www/ 2>/dev/null || true
+
+      - name: Inject Pull-to-Refresh into Game
+        run: |
+          cat << 'EOF' >> www/index.html
+          <script>
+          (function() {
+            let startY = 0;
+            window.addEventListener('touchstart', e => {
+              if (window.scrollY === 0) startY = e.touches[0].pageY;
+            }, { passive: true });
+            window.addEventListener('touchend', e => {
+              if (window.scrollY === 0 && e.changedTouches[0].pageY - startY > 140) {
+                location.reload();
+              }
+            }, { passive: true });
+          })();
+          </script>
+          EOF
+
+      - name: Initialize Capacitor Android Project
+        run: |
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/assets
+          npx cap init "Castastics On The Run" "https://otr.com" --web-dir www
+          npx cap add android
+
+      - name: Generate Custom Icon and Splash Screen
+        run: |
+          mkdir -p resources
+          if [ -f icon.png ]; then cp icon.png resources/icon.png; fi
+          if [ -f splash.png ]; then cp splash.png resources/splash.png; elif [ -f icon.png ]; then cp icon.png resources/splash.png; fi
+          if [ -f resources/icon.png ]; then npx capacitor-assets generate --android; fi
+
+      - name: Set Version Code and Fix Kotlin Conflict
+        run: |
+          sed -i 's/versionCode 1/versionCode 4/g' android/app/build.gradle
+          sed -i 's/versionName "1.0"/versionName "8.0.0"/g' android/app/build.gradle
+          sed -i 's/minSdkVersion = 22/minSdkVersion = 26/g' android/variables.gradle
+          sed -i 's/minSdkVersion 22/minSdkVersion 26/g' android/app/build.gradle
+          cat << 'EOF' >> android/app/build.gradle
+          configurations.all {
+              resolutionStrategy {
+                  force 'org.jetbrains.kotlin:kotlin-stdlib:1.8.22'
+                  force 'org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22'
+                  force 'org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22'
+              }
+          }
+          EOF
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CastasticsOnTheRun-v4
+          path: android/app/build/outputs/apk/debug/app-debug.apk
